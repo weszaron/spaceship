@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <title>Test</title>
+        <style>
+            canvas {
+                height:100%;
+                margin:none;
+                position:fixed;
+                top:0;
+                left:0;
+                image-rendering:pixelated;
+                background-color:white;
+            }
+            body {
+                background-color:black;
+            }
+        </style>
+        <body>
+        <canvas width="3200" height="1800" id="zCanvas"></canvas>
+        <script>
+            var canvas = document.getElementById("zCanvas");
+            var ctx = canvas.getContext("2d");
+            
+            var imgs = {
+                ss_sand0:"ss_sand0.png",
+                ss_sand1:"ss_sand1.png",
+                ss_stone0:"ss_stone0.png"
+            };
+            
+            var vis={
+                a:{img:[imgs.ss_sand0, imgs.ss_sand1], x:400, y:550, width:200, height:600, rot:0, style:"tile"},
+                b:{img:[imgs.ss_sand0, imgs.ss_sand1], x:600, y:500, width:200, height:600, rot:0, style:"tile"}
+                //c:{img:[imgs.ss_stone0], x:700, y:450, width:130, height:130, rot:40, style:"img"}
+            };
+            var loop = setInterval(update);
+            function update(){
+                //set up canvas
+                canvas.style.left = (screen.width / 2) - (canvas.offsetWidth / 2) + "px";
+                ctx.fillStyle = "white";
+                ctx.clearRect(0, 0, 3200, 1800);
+                ctx.imageSmoothingEnabled = false;
+                
+                //draw map
+                for(var i in vis){
+                    var pickImg = new Image();
+                    pickImg.setAttribute("data-img-x", vis[i].x);
+                    pickImg.setAttribute("data-img-y", vis[i].y);
+                    pickImg.setAttribute("data-img-width", vis[i].width);
+                    pickImg.setAttribute("data-img-height", vis[i].height);
+                    pickImg.onload = function(){
+                        ctx.drawImage(this, this.getAttribute("data-img-x"), this.getAttribute("data-img-y"), this.getAttribute("data-img-width"), this.getAttribute("data-img-height"));
+                    }
+                    pickImg.src = vis[i].img[0];
+                }
+            }
+        </script>
+    </body>
+    </head>
+</html>

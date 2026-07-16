@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <title>Hermie</title>
+        <style>
+            canvas {
+                height:100%;
+                margin:none;
+                position:fixed;
+                top:0;
+                left:0;
+                image-rendering:pixelated;
+                background-color:white;
+            }
+            body {
+                background-color:black;
+            }
+            p {
+                color:white;
+                z-index:1000;
+            }
+            img {
+                image-rendering:pixelated;
+            }
+        </style>
+        <body>
+        <canvas width="3200" height="1800" id="zCanvas">If you are seeing this, then an issue has occured.</canvas>
+        <script>
+            var canvas = document.getElementById("zCanvas");
+            var ctx = canvas.getContext("2d");
+            ctx.imageSmoothingEnabled = false;
+            var output = document.getElementById("output");
+            var Mouse = {x:0,y:0,trueX:0,trueY:0};
+            var mouseTrack = true;
+            var keysPressed = [];
+            
+            var Hermie = {
+                screenX:1600,
+                screenY:900,
+                width:150,
+                x:50,
+                y:0,
+                imgObject:null,
+                animTime:0,
+                animFrame:0,
+                currentRoom:null,
+                freezeAnim:false,
+                climbAnimTimer:0,
+                preFreezePos:null,
+                frames:{
+                    walk1:new Image(),
+                    walk2:new Image(),
+                    walk3:new Image(),
+                    idle:new Image(),
+                    climb:new Image(),
+                    walk1L:new Image(),
+                    walk2L:new Image(),
+                    walk3L:new Image(),
+                    idleL:new Image(),
+                    climbL:new Image()
+                },
+                isGrounded:function(){
+                    return touchingColl(Hermie.x + (Hermie.width / 10), Hermie.y + Hermie.width - 1, Hermie.width - ((3 * Hermie.width) / 10), 0.01);
+                },
+                xVelocity:0,
+                yVelocity:0,
+                facing:"right"
+            };
+            
+            Hermie.frames.walk1.src = "Hermie_walk1.png";
+            Hermie.frames.walk2.src = "Hermie_walk2.png";
+            Hermie.frames.walk3.src = "Hermie_walk3.png";
+            Hermie.frames.idle.src = "Hermie_idle.png";
+            Hermie.frames.climb.src = "Hermie_climb.png";
+            Hermie.frames.walk1L.src = "Hermie_walk1L.png";
+            Hermie.frames.walk2L.src = "Hermie_walk2L.png";
+            Hermie.frames.walk3L.src = "Hermie_walk3L.png";
+            Hermie.frames.idleL.src = "Hermie_idleL.png";
+            Hermie.frames.climbL.src = "Hermie_climbL.png";
+            Hermie.imgObject = Hermie.frames.idle;
+
+            var zTime = {
+                prevTime:0,
+                deltaTime:0,
+                setDeltaTime:function(now){
+                    this.deltaTime = (now - this.prevTime) / 1000;
+                    this.prevTime = now;
+                }
+            };
+            zTime.prevTime = Date.now();
+            
+            var imgs = {
+                ss_sand0:"ss_sand0.png",
+                ss_sand1:"ss_sand1.png",
+                ss_stone0:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAC8klEQVR4AeyZy7GCMBiFAwVcW3Dn2oWdWIoduLUDK3DGFizBnVv3bnw24PVz5mdiJPIKEAh37hlIIknOxzFkMFY5/7bb7XO3231pv98/8+h4PD6bUE47ycdSAaxWq6epy+Wirtfrl263m7p5JIGcOMw4+QAgptOueTweCgim0qCk1TUNKS+IBADm04zrdUAwZQKxldOg1FFnggaE7sE8fwPIY968UMomEFvZBsZ1vUDVQfyC8AYgZuo82sC4rhegJggbhMYA1AlX71uA6iAkDWkQ4irx1wf27VwHQRpsEHqXAPNGAII02CD0HgBAfkEIAgAQbAoGgC0FwQAIPgEDAAuB4L4CJocBgEkktHJ8v99D8/zh1/lX4O/vT4nG47EavzSdTpXoY3QPCs4BsOEQsQdH7MNFgPDAdzIF5wCSnl8nJgiB4ROE+HQ6qbrXAQHB0TcItSbgFQLv/xsH4FsKGgdAJHyC0AoAIPiimLvRxELoi2FzHkMCTCKhlYcElL3jdW+eys7LvC6r3FoCWHxlV5g1yTrbSwPo4pNDhy6/FMXn81nR0IYhxiUFdd7hrL5LJ4DJtwEty1DR9tIA9IG6vCCWBjCbzZKvjiQBECId0K9zkvSrve620gCYmEDABBB0FQVBf22oEgAmDAQ0mUyUrtFopBCf8VnvN0JtPgnahlM5AW0bqDr+AKAqwa5dz4LN5ovX9OwGhwR07Q66nu+QANdE2+6v6PhDAooS69vng0yA/igMEgApBsJ8Po+CBbBYLCJABAlAzAcJQDdvBcDLDBr7JIwj01N8OBwi3uTo7wQo9wlCmnEB8V4DTAiskAKhyyAwjsRs2vENgAYdQloaugYiyzieUQKAgkDg7gsESQN1QHApxnQtjKO8/X4A4CIgIAwDAQEBUedSrmBiWISHIvoCIBcLBAwDAQHBpei7rJbLZSSSOZc5WgHQGRCQTBIILlUE5nq9jnQxPxf6CUAGAAISEK6OJszNZhPZJHMxj1XL/wAAAP//VdXu5QAAAAZJREFUAwCjHKVDwCXfFwAAAABJRU5ErkJggg=="
+            };
+            
+            var zRooms = {
+                sunlitShore: {
+                    one: {
+                        vis:{
+                            a:{img:[imgs.ss_sand0, imgs.ss_sand1], x:400, y:550, width:200, height:600, rot:0, style:"tile"},
+                            b:{img:[imgs.ss_sand0, imgs.ss_sand1], x:600, y:500, width:200, height:600, rot:0, style:"tile"},
+                            c:{img:[imgs.ss_sand0, imgs.ss_sand1], x:-600, y:600, width:1000, height:300, rot:0, style:"tile"},
+                            d:{img:[imgs.ss_sand0, imgs.ss_sand1], x:800, y:500, width:500, height:300, rot:0, style:"tile"},
+                            e:{img:[imgs.ss_stone0], x:700, y:450, width:130, height:130, rot:40, style:"img"},
+                            f:{img:[imgs.ss_sand0, imgs.ss_sand1], x:1300, y:0, width:200, height:800, rot:0, style:"tile"}
+                        },
+                        coll:{
+                            a:{mat:"sand", x:400, y:550, width:200, height:600, cling:true},
+                            b:{mat:"sand", x:600, y:500, width:200, height:600, cling:true},
+                            c:{mat:"sand", x:-600, y:600, width:1000, height:300, cling:true},
+                            d:{mat:"stone", x:700, y:450, width:130, height:130, cling:true},
+                            e:{mat:"sand", x:800, y:500, width:500, height:300, cling:true},
+                            f:{mat:"sand", x:1300, y:0, width:200, height:800, cling:true}
+                        },
+                        pass:{
+                            a:{type:"edge", x:750, y:0, width:0, height:0}
+                        }
+                    }
+                },
+                luminousDepths: {
+
+                },
+                volcanicCore: {
+
+                },
+                turbulentTides: {
+
+                },
+                murkyHeap: {
+
+                },
+                dilapidatedSubmarine: {
+
+                }
+            };
+
+            Hermie.currentRoom = zRooms.sunlitShore.one;
+            var visImgList = createMap(Hermie.currentRoom.vis);
+            
+            //canvas
+            ctx.imageSmoothingEnabled = false;
+
+            var loop = setInterval(update);
+
+            function update(){
+                canvas.style.left = (screen.width / 2) - (canvas.offsetWidth / 2) + "px";
+                ctx.fillStyle = "white";
+                ctx.clearRect(0, 0, 3200, 1800);
+                Mouse.x = ((Mouse.trueX - ((screen.width / 2) - (canvas.offsetWidth / 2)) ) / canvas.offsetWidth) * 1600;
+                Mouse.y = (Mouse.trueY / window.innerHeight) * 900;
+                if(mouseTrack){
+                    ctx.font = "60px sans-serif";
+                    ctx.fillStyle = "black";
+                    //ctx.fillText("X: " + Mouse.x + "  Y: " + Mouse.y, 50.5, 50.5);
+                    ctx.fillText(Hermie.isGrounded(), 50.5, 50.5);
+                }
+
+                //set deltaTime
+                zTime.setDeltaTime(Date.now());
+
+                //draw room
+                drawImgs(visImgList);
+
+                //update input
+                if(Hermie.freezeAnim){
+
+                }else{
+                    if( (keysPressed.includes(37) || keysPressed.includes(65)) && (keysPressed.includes(39) || keysPressed.includes(68)) ){
+                        
+                    }else if(keysPressed.includes(37) || keysPressed.includes(65)){
+                        Hermie.facing = "left";
+                        Hermie.xVelocity = -1;
+                    }else if(keysPressed.includes(39) || keysPressed.includes(68)){
+                        Hermie.facing = "right";
+                        Hermie.xVelocity = 1;
+                    }else{
+                        Hermie.xVelocity = 0;
+                    }
+                }
+
+                //move Hermie
+                //move x
+                if(Hermie.freezeAnim){
+                    Hermie.climbAnimTimer += zTime.deltaTime;
+                    Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.climb : Hermie.frames.climbL);
+                    Hermie.x = Hermie.preFreezePos[0];
+                    Hermie.y = Hermie.preFreezePos[1];
+                    if(Hermie.climbAnimTimer > 0.05){
+                        Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.climb : Hermie.frames.climbL);
+                        Hermie.x = Hermie.preFreezePos[0] + (Hermie.facing == "right" ? 13 : -13);
+                        Hermie.y = Hermie.preFreezePos[1] - 13;
+                    }
+                    if(Hermie.climbAnimTimer > 0.1){
+                        Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.climb : Hermie.frames.climbL);
+                        Hermie.x = Hermie.preFreezePos[0] + (Hermie.facing == "right" ? 25 : -25);
+                        Hermie.y = Hermie.preFreezePos[1] - 30;
+                    }
+                    if(Hermie.climbAnimTimer > 0.15){
+                        Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.climb : Hermie.frames.climbL);
+                        Hermie.x = Hermie.preFreezePos[0] + (Hermie.facing == "right" ? 37 : -37);
+                        Hermie.y = Hermie.preFreezePos[1] - 37;
+                    }
+                    if(Hermie.climbAnimTimer > 0.2){
+                        Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.idle : Hermie.frames.idleL);
+                        Hermie.x = Hermie.preFreezePos[0] + (Hermie.facing == "right" ? 50 : -50);
+                        Hermie.y = Hermie.preFreezePos[1] - 50;
+                    }
+                    if(Hermie.climbAnimTimer > 0.3){
+                        Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.walk1 : Hermie.frames.walk1L);
+                        Hermie.x = Hermie.preFreezePos[0] + (Hermie.facing == "right" ? 60 : -60);
+                        Hermie.y = Hermie.preFreezePos[1] - 51;
+                    }
+                    if(Hermie.climbAnimTimer > 0.3){
+                        Hermie.freezeAnim = false;
+                        Hermie.animFrame = 1;
+                    }
+                }else if(Hermie.xVelocity >= 0){
+                    if(touchingColl(Hermie.x + Hermie.width - (Hermie.width / 10), Hermie.y + (Hermie.width * (9 / 10)), 1, -1)){
+                        if(!touchingColl(Hermie.x + Hermie.width - (Hermie.width / 10), Hermie.y, 1, 1) && Hermie.yVelocity == 0){
+                            Hermie.freezeAnim = true;
+                            Hermie.climbAnimTimer = 0;
+                            Hermie.preFreezePos = [Hermie.x, Hermie.y];
+                        }else{
+                            Hermie.xVelocity = 0;
+                        }
+                    }
+                    if(!Hermie.freezeAnim){
+                        Hermie.x += Hermie.xVelocity * zTime.deltaTime * 400;
+                    }
+                }else if(Hermie.xVelocity <= 0){
+                    if(touchingColl(Hermie.x + (Hermie.width / 10), Hermie.y + (Hermie.width * (9 / 10)), -1, -1) && Hermie.yVelocity == 0){
+                        if(!touchingColl(Hermie.x + (Hermie.width / 10), Hermie.y, -1, 1)){
+                            Hermie.freezeAnim = true;
+                            Hermie.climbAnimTimer = 0;
+                            Hermie.preFreezePos = [Hermie.x, Hermie.y];
+                        }else{
+                            Hermie.xVelocity = 0;
+                        }
+                    }
+                    if(!Hermie.freezeAnim){
+                        Hermie.x += Hermie.xVelocity * zTime.deltaTime * 400;
+                    }
+                }
+                
+                //move y
+                if(Hermie.freezeAnim){
+
+                }else{
+                    if(Hermie.isGrounded()){
+                        if(Hermie.yVelocity != 0){
+                            while(Hermie.isGrounded()){
+                                Hermie.y -= Math.sign(Hermie.yVelocity);
+                            }
+                            while(!Hermie.isGrounded()){
+                                Hermie.y += Math.sign(Hermie.yVelocity);
+                            }
+                            Hermie.yVelocity = 0;
+                        }
+                        if(keysPressed.includes(38) || keysPressed.includes(32) || keysPressed.includes(87)){
+                            Hermie.yVelocity = -5;
+                        }
+                    }else{
+                        Hermie.yVelocity += 6.5 * zTime.deltaTime;
+                    }
+                    Hermie.y += Hermie.yVelocity * 200 * zTime.deltaTime;
+                }
+                
+                //draw Hermie
+                if(Hermie.screenY > 901){
+                    Hermie.screenY -= (Hermie.screenY - 900) / 200;
+                }else if(Hermie.screenY < 899){
+                    Hermie.screenY += (900 - Hermie.screenY) / 200;
+                }else{
+                    Hermie.screenY = 900;
+                }
+                ctx.drawImage(Hermie.imgObject, Hermie.screenX, Hermie.screenY, 150, 150);
+                Hermie.animTime += zTime.deltaTime;
+                if(Hermie.freezeAnim){
+                    
+                }else{
+                    if(Hermie.animTime > 0.2 && Hermie.xVelocity != 0){
+                        switch (Hermie.animFrame){
+                            case 0:
+                                Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.walk1 : Hermie.frames.walk1L);
+                                break;
+                            case 1: 
+                                Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.walk2 : Hermie.frames.walk2L);
+                                break;
+                            case 2: 
+                                Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.walk3 : Hermie.frames.walk3L);
+                                break;
+                            case 3:
+                                Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.idle : Hermie.frames.idleL);
+                                break;
+                            default:
+                                Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.idle : Hermie.frames.idleL);
+                        }
+                        Hermie.animFrame = (Hermie.animFrame >= 3 ? 0 : Hermie.animFrame + 1);
+                        Hermie.animTime = 0;
+                    }else if(Hermie.xVelocity == 0){
+                        Hermie.imgObject = (Hermie.facing == "right" ? Hermie.frames.idle : Hermie.frames.idleL);
+                        Hermie.animFrame = 0;
+                    }
+                }
+                ctx.fillRect(Hermie.x + (Hermie.width / 10) -Hermie.x + Hermie.screenX, Hermie.y + Hermie.width - 1 -Hermie.y + Hermie.screenY, Hermie.width - ((3 * Hermie.width) / 10), 10);
+            };
+
+            //draw room visuals
+            function drawImgs(array){
+                for(var i = 0;i < array.length;i++){
+                    ctx.drawImage(array[i], array[i].getAttribute("data-img-x") - Hermie.x + Hermie.screenX, array[i].getAttribute("data-img-y") - Hermie.y + Hermie.screenY, array[i].getAttribute("data-img-width"), array[i].getAttribute("data-img-height"));
+                }
+            };
+            
+            //set up room visuals
+            function createMap(vis){
+                var imgList = [];
+                for(var i in vis){
+                    if(vis[i].style == "img"){
+                        var pickImg = new Image();
+                        pickImg.setAttribute("data-img-x", vis[i].x);
+                        pickImg.setAttribute("data-img-y", vis[i].y);
+                        pickImg.setAttribute("data-img-width", vis[i].width);
+                        pickImg.setAttribute("data-img-height", vis[i].height);
+                        imgList.push(pickImg);
+                        pickImg.onload = function(){
+                            ctx.drawImage(this, this.getAttribute("data-img-x"), this.getAttribute("data-img-y"), this.getAttribute("data-img-width"), this.getAttribute("data-img-height"));
+                        };
+                        pickImg.src = vis[i].img[0];
+                    }else{
+                        for(var imgX = vis[i].x;imgX < (vis[i].x + vis[i].width);imgX += 50){
+                            for(var imgY = vis[i].y;imgY < (vis[i].y + vis[i].height);imgY += 50){
+                                var pickImg = new Image();
+                                pickImg.setAttribute("data-img-x", imgX);
+                                pickImg.setAttribute("data-img-y", imgY);
+                                pickImg.setAttribute("data-img-width", 50);
+                                pickImg.setAttribute("data-img-height", 50);
+                                imgList.push(pickImg);
+                                pickImg.onload = function(){
+                                    ctx.drawImage(this, this.getAttribute("data-img-x"), this.getAttribute("data-img-y"), this.getAttribute("data-img-width"), this.getAttribute("data-img-height"));
+                                };
+                                pickImg.src = vis[i].img[Math.round(Math.random() * (vis[i].img.length - 1))];
+                            }
+                        }
+                    }
+                }
+                return imgList;
+            };
+
+            //checks if a given shape is colliding with the current room's collider object
+            function touchingColl(x, y, width, height){
+                for(var c in Hermie.currentRoom.coll){
+                    if( ((x + width > Hermie.currentRoom.coll[c].x) && (x < Hermie.currentRoom.coll[c].x + Hermie.currentRoom.coll[c].width)) && ((y + height > Hermie.currentRoom.coll[c].y) && (y < Hermie.currentRoom.coll[c].y + Hermie.currentRoom.coll[c].height)) ){
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            document.addEventListener("mousemove", function(e){
+                Mouse.trueX = e.clientX;
+                Mouse.trueY = e.clientY;
+            });
+
+            document.onkeydown = function(e){
+                keysPressed.push(e.keyCode);
+                //alert(e.keyCode);
+            };
+
+            document.onkeyup = function(e){
+                keysPressed = keysPressed.filter((code) => code != e.keyCode);
+            };
+        </script>
+    </body>
+    </head>
+</html>
